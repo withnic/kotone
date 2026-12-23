@@ -266,7 +266,7 @@ void test_profile_json_compat_and_roundtrip() {
     const ProfileLoadResult res = parse_profile_json(json, "fallback", kFs);
     KOTONE_EXPECT_TRUE(res.error == ErrorCode::Ok);
     const VoiceProfile& q = res.profile;
-    KOTONE_EXPECT_EQ(q.schema_version, std::string("1.1.0"));
+    KOTONE_EXPECT_EQ(q.schema_version, std::string("1.2.0"));
     KOTONE_EXPECT_TRUE(q.dsp_params.declick.enabled);
     KOTONE_EXPECT_NEAR(q.dsp_params.declick.sensitivity_db, 14.0, 1e-4);
     KOTONE_EXPECT_NEAR(q.dsp_params.declick.max_reduction_db, 10.0, 1e-4);

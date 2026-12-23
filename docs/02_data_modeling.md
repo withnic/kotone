@@ -12,7 +12,7 @@ Python CLI（`kotone-profiler`）が出力し、C++ OBSプラグインが読み�
 
 ```json
 {
-  "schema_version": "1.1.0",
+  "schema_version": "1.2.0",
   "profile_name": "囁き声配信（ASMR・深夜）",
   "created_at": "2026-11-24T18:30:00Z",
   "updated_at": "2026-11-24T18:35:00Z",
@@ -22,7 +22,8 @@ Python CLI（`kotone-profiler`）が出力し、C++ OBSプラグインが読み�
     "output_makeup_trim_db": 0.0,
     "limiter_ceiling_dbfs": -1.0,
     "declick_amount_percent": 100.0,
-    "breath_amount_percent": 100.0
+    "breath_amount_percent": 100.0,
+    "noise_suppression_amount_percent": 100.0
   },
   "analysis_metrics": {
     "sample_rate_hz": 48000,
@@ -56,6 +57,16 @@ Python CLI（`kotone-profiler`）が出力し、C++ OBSプラグインが読み�
       "hangover_ms": 80.0,
       "attack_ms": 25.0,
       "release_ms": 4.0
+    },
+    "noise_suppressor": {
+      "enabled": true,
+      "adaptive": true,
+      "max_reduction_db": 12.0,
+      "threshold_margin_db": 5.0,
+      "attack_ms": 60.0,
+      "release_ms": 8.0,
+      "hangover_ms": 100.0,
+      "band_floor_dbfs": [-55.0, -58.0, -60.0, -62.0]
     },
     "eq_bands": [
       { "index": 0, "enabled": true, "type": "low_shelf", "freq_hz": 120.0, "gain_db": 1.5, "q": 0.707 },
@@ -96,7 +107,8 @@ Python CLI（`kotone-profiler`）が出力し、C++ OBSプラグインが読み�
 ```
 
 ※ `dsp_params.declick` / `dsp_params.breath`（schema `1.1.0` で追加）はオプショナルとし、欠落時は `enabled: false`（無効）で読み込む。schema `1.0.0` の既存JSONはこれまでどおりの音で動作する。`breath.level_ceiling_dbfs` はプロファイラー入力（`input_gain_db` 適用前）の 20ms RMS 基準で記録し、プラグインは実行時に `input_gain_db` 分だけしきい値をずらして適用する。
-※ `ui_overrides.declick_amount_percent` / `ui_overrides.breath_amount_percent` はオプショナル（デフォルト `100.0`）で、OBS UI のスライダーから各 `max_reduction_db` を 0〜100% でスケールする（0% で無効）。
+※ `dsp_params.noise_suppressor`（schema `1.2.0` で追加）はオプショナルとし、欠落時は `enabled: false`（無効）で読み込む。schema `1.0.0` / `1.1.0` の既存JSONはそのまま互換動作する。`band_floor_dbfs` はプロファイラー入力（`input_gain_db` 適用前）の4バンド（`<=250Hz` / `250-1kHz` / `1k-3.5kHz` / `>3.5kHz`）フロア基準で記録し、プラグイン実行時に `input_gain_db` 分だけシフトして適用する。
+※ `ui_overrides.declick_amount_percent` / `ui_overrides.breath_amount_percent` / `ui_overrides.noise_suppression_amount_percent` はオプショナル（デフォルト `100.0`）で、OBS UI のスライダーから各 `max_reduction_db` を 0〜100% でスケールする（0% で無効）。
 ※ `ui_overrides` および `updated_at` はオプショナルフィールドとし、未記載の旧JSONや最小JSONを読み込んだ場合もデフォルト値（`mix_percent: 100.0`, `output_makeup_trim_db: 0.0`, `limiter_ceiling_dbfs: dsp_params.limiter.ceiling_dbfs`）で互換動作させる。
 
 ### 2.2 バリデーション・クランプ境界値仕様（C++ / Python 共通）
@@ -111,6 +123,7 @@ Python CLI（`kotone-profiler`）が出力し、C++ OBSプラグインが読み�
 | `ui_overrides.output_makeup_trim_db` | float | `-12.0` | `+12.0` | `0.0` | クランプ |
 | `ui_overrides.declick_amount_percent` | float | `0.0` | `100.0` | `100.0` | クランプ |
 | `ui_overrides.breath_amount_percent` | float | `0.0` | `100.0` | `100.0` | クランプ |
+| `ui_overrides.noise_suppression_amount_percent` | float | `0.0` | `100.0` | `100.0` | クランプ |
 | `input_gain_db` | float | `-24.0` | `+24.0` | `0.0` | クランプ |
 | `hpf.cutoff_hz` | float | `20.0` | `300.0` | `80.0` | サンプルレート Nyquist (`fs * 0.45`) 未満にも同時クランプ |
 | `hpf.slope_db_per_oct` | int | `12` | `24` | `24` | `12` または `24` 以外は `24` にフォールバック |
@@ -124,6 +137,12 @@ Python CLI（`kotone-profiler`）が出力し、C++ OBSプラグインが読み�
 | `breath.hangover_ms` | float | `0.0` | `500.0` | `80.0` | クランプ |
 | `breath.attack_ms` | float | `1.0` | `200.0` | `25.0` | クランプ |
 | `breath.release_ms` | float | `0.5` | `100.0` | `4.0` | クランプ |
+| `noise_suppressor.max_reduction_db` | float | `0.0` | `36.0` | `18.0` | クランプ |
+| `noise_suppressor.threshold_margin_db` | float | `0.0` | `24.0` | `6.0` | クランプ |
+| `noise_suppressor.attack_ms` | float | `5.0` | `500.0` | `60.0` | クランプ |
+| `noise_suppressor.release_ms` | float | `1.0` | `100.0` | `8.0` | クランプ |
+| `noise_suppressor.hangover_ms` | float | `0.0` | `500.0` | `100.0` | クランプ |
+| `noise_suppressor.band_floor_dbfs[i]` | float | `-90.0` | `-20.0` | `-58.0` | クランプ |
 | `eq_bands` 要素数 | array | `1` | `8` | `8` | 8バンド未満は残りを `enabled: false` で補完、9以上は先頭8件採用 |
 | `eq_bands[i].type` | string | \- | \- | `"peaking"` | `"peaking"`, `"low_shelf"`, `"high_shelf"` 以外はパースエラー |
 | `eq_bands[i].freq_hz` | float | `20.0` | `20000.0` | `1000.0` | サンプルレート Nyquist (`fs * 0.48`) 未満に同時クランプ |
@@ -211,6 +230,14 @@ Input Trim 直後に置き、検出は遅延前の信号、ゲイン適用は固
   - `voice_like = breathy でない かつ level >= ceiling - 30dB かつ（低域優勢 または level >= ceiling）`。`voice_like` の間はハングオーバーカウンタを `hangover_ms` に再設定し、0 になるまで抑制しない（語尾の無声子音を守る）。
   - `breathy` かつハングオーバー 0 の状態が `min_duration_ms` 続いたら抑制開始。目標ゲイン `-max_reduction_db`（完全には消さない）、アタック `attack_ms`、リリース `release_ms`（先読み 2ms により発声の立ち上がり前に戻る）。
 - **リアルタイム安全性**: リングバッファ（2階差分 8192、短区間 512、ブレス 4096、遅延 512 × 8ch）はすべて固定長メンバとして事前確保し、`process_frame()` 内で確保・I/O・ロックを行わない。
+
+### 4.2 Ambient Noise Suppressor（4バンド LR4 環境ノイズ抑制）
+
+HPF 直後・8-Band PEQ 直前に配置する追加遅延ゼロ・ステレオリンクの 4 バンド環境ノイズ抑制器。エアコンの空調音・ホワイト/ピンクノイズや PC ファン・電源ハム（60/120/240Hz）を抑制し、ブースト後のノイズ持ち上がりを防ぐ。
+
+- **4バンド位相整合 Linkwitz-Riley (LR4) クロスオーバー**: `250 Hz` / `1000 Hz` / `3500 Hz`（低サンプルレート時は `fs * 0.4` にクランプ）。`1000 Hz` で 2 分割した低域側に `3500 Hz`、高域側に `250 Hz` の 2次オールパスを通すことで、抑制量 `0 dB` 時に全帯域フラット（±0.05 dB 以内）に合算される。
+- **適応型ノイズフロア追従**: 起動後 `30 ms` のウォームアップ後、`adaptive = true` 時に低域/高域エンベロープがフロアを下回る場合（`150 ms`）および定常ノイズ変動範囲内（`+6 dB` 以内）または無音時（`4000 ms`）にフロアをゆっくり追従させる（`[-90, -20] dBFS` にクランプ）。
+- **音声連動ソフトニー減衰**: 中域バンド（250-1000Hz / 1000-3500Hz）の SNR がしきい値 + 6 dB を超えた発話中はハングオーバー（`hangover_ms`）の間、各帯域の最大減衰量を `65%` に抑えて声の倍音を守り、無音区間では最大 `max_reduction_db` まで滑らかに（幅 `8 dB` の smoothstep ソフトニー）減衰する。
 
 ## 5\. Python 解析アルゴリズム仕様（`kotone-profiler`）
 

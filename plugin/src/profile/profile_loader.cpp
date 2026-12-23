@@ -728,6 +728,11 @@ VoiceProfile make_clear_broadcast_preset() {
     p.dsp_params.declick.enabled = true;
     p.dsp_params.declick.max_reduction_db = 12.0f;
 
+    p.dsp_params.noise_suppressor.enabled = true;
+    p.dsp_params.noise_suppressor.adaptive = true;
+    p.dsp_params.noise_suppressor.max_reduction_db = 18.0f;
+    p.dsp_params.noise_suppressor.threshold_margin_db = 6.0f;
+
     p.dsp_params.input_gain_db = 0.0f;
     p.dsp_params.hpf.enabled = true;
     p.dsp_params.hpf.cutoff_hz = 85.0f;
@@ -763,7 +768,7 @@ VoiceProfile make_clear_broadcast_preset() {
     p.dsp_params.limiter.lookahead_ms = 2.0f;
     p.dsp_params.limiter.release_ms = 50.0f;
 
-    p.ui_overrides = {100.0f, 0.0f, -1.0f, 100.0f, 100.0f};
+    p.ui_overrides = {100.0f, 0.0f, -1.0f, 100.0f, 100.0f, 100.0f};
     clamp_voice_profile(p, kDefaultSampleRate);
     return p;
 }
@@ -776,6 +781,11 @@ VoiceProfile make_warm_podcast_preset() {
     // Gentler lip-noise removal: whisper / ASMR content may contain intentional mouth sounds.
     p.dsp_params.declick.enabled = true;
     p.dsp_params.declick.max_reduction_db = 6.0f;
+
+    p.dsp_params.noise_suppressor.enabled = true;
+    p.dsp_params.noise_suppressor.adaptive = true;
+    p.dsp_params.noise_suppressor.max_reduction_db = 12.0f;
+    p.dsp_params.noise_suppressor.threshold_margin_db = 5.0f;
 
     p.dsp_params.input_gain_db = 0.0f;
     p.dsp_params.hpf.enabled = true;
@@ -812,7 +822,7 @@ VoiceProfile make_warm_podcast_preset() {
     p.dsp_params.limiter.lookahead_ms = 2.0f;
     p.dsp_params.limiter.release_ms = 50.0f;
 
-    p.ui_overrides = {100.0f, 0.0f, -1.0f, 100.0f, 100.0f};
+    p.ui_overrides = {100.0f, 0.0f, -1.0f, 100.0f, 100.0f, 100.0f};
     clamp_voice_profile(p, kDefaultSampleRate);
     return p;
 }
@@ -1079,6 +1089,45 @@ ProfileLoadResult parse_profile_json(const std::string& json_text, const std::st
         }
     }
 
+    if (const JsonValue* ns_v = dsp_obj->find("noise_suppressor")) {
+        if (ns_v->type != JsonValue::Type::Object) {
+            res.error = ErrorCode::ErrJsonParseFailed;
+            res.error_message = "'dsp_params.noise_suppressor' must be an object";
+            return res;
+        }
+        NoiseSuppressorParams& ns = profile.dsp_params.noise_suppressor;
+        if (!read_opt_bool(*ns_v, "enabled", ns.enabled, field_err) ||
+            !read_opt_bool(*ns_v, "adaptive", ns.adaptive, field_err) ||
+            !read_opt_float(*ns_v, "max_reduction_db", ns.max_reduction_db, field_err) ||
+            !read_opt_float(*ns_v, "threshold_margin_db", ns.threshold_margin_db, field_err) ||
+            !read_opt_float(*ns_v, "attack_ms", ns.attack_ms, field_err) ||
+            !read_opt_float(*ns_v, "release_ms", ns.release_ms, field_err) ||
+            !read_opt_float(*ns_v, "hangover_ms", ns.hangover_ms, field_err)) {
+            res.error = ErrorCode::ErrJsonParseFailed;
+            res.error_message = field_err;
+            return res;
+        }
+        if (const JsonValue* floors_v = ns_v->find("band_floor_dbfs")) {
+            if (floors_v->type != JsonValue::Type::Array ||
+                floors_v->array_val.size() != kNoiseBandCount) {
+                res.error = ErrorCode::ErrJsonParseFailed;
+                res.error_message =
+                    "'dsp_params.noise_suppressor.band_floor_dbfs' must be an array of 4 numbers";
+                return res;
+            }
+            for (size_t i = 0; i < kNoiseBandCount; ++i) {
+                const JsonValue& elem = floors_v->array_val[i];
+                if (elem.type != JsonValue::Type::Number || !std::isfinite(elem.number_val)) {
+                    res.error = ErrorCode::ErrJsonParseFailed;
+                    res.error_message =
+                        "Each entry in 'noise_suppressor.band_floor_dbfs' must be a finite number";
+                    return res;
+                }
+                ns.band_floor_dbfs[i] = static_cast<float>(elem.number_val);
+            }
+        }
+    }
+
     if (const JsonValue* de_v = dsp_obj->find("deesser")) {
         if (de_v->type != JsonValue::Type::Object) {
             res.error = ErrorCode::ErrJsonParseFailed;
@@ -1164,7 +1213,9 @@ ProfileLoadResult parse_profile_json(const std::string& json_text, const std::st
             !read_opt_float(*ov_v, "declick_amount_percent",
                             profile.ui_overrides.declick_amount_percent, field_err) ||
             !read_opt_float(*ov_v, "breath_amount_percent",
-                            profile.ui_overrides.breath_amount_percent, field_err)) {
+                            profile.ui_overrides.breath_amount_percent, field_err) ||
+            !read_opt_float(*ov_v, "noise_suppression_amount_percent",
+                            profile.ui_overrides.noise_suppression_amount_percent, field_err)) {
             res.error = ErrorCode::ErrJsonParseFailed;
             res.error_message = field_err;
             return res;
@@ -1206,7 +1257,9 @@ std::string serialize_profile_json(const VoiceProfile& raw_profile) {
     oss << "    \"declick_amount_percent\": "
         << format_number(p.ui_overrides.declick_amount_percent, 2) << ",\n";
     oss << "    \"breath_amount_percent\": "
-        << format_number(p.ui_overrides.breath_amount_percent, 2) << "\n";
+        << format_number(p.ui_overrides.breath_amount_percent, 2) << ",\n";
+    oss << "    \"noise_suppression_amount_percent\": "
+        << format_number(p.ui_overrides.noise_suppression_amount_percent, 2) << "\n";
     oss << "  },\n";
 
     if (p.analysis_metrics.present) {
@@ -1255,6 +1308,22 @@ std::string serialize_profile_json(const VoiceProfile& raw_profile) {
     oss << "      \"hangover_ms\": " << format_number(br.hangover_ms, 2) << ",\n";
     oss << "      \"attack_ms\": " << format_number(br.attack_ms, 2) << ",\n";
     oss << "      \"release_ms\": " << format_number(br.release_ms, 2) << "\n";
+    oss << "    },\n";
+
+    const NoiseSuppressorParams& ns = p.dsp_params.noise_suppressor;
+    oss << "    \"noise_suppressor\": {\n";
+    oss << "      \"enabled\": " << (ns.enabled ? "true" : "false") << ",\n";
+    oss << "      \"adaptive\": " << (ns.adaptive ? "true" : "false") << ",\n";
+    oss << "      \"max_reduction_db\": " << format_number(ns.max_reduction_db, 2) << ",\n";
+    oss << "      \"threshold_margin_db\": " << format_number(ns.threshold_margin_db, 2) << ",\n";
+    oss << "      \"attack_ms\": " << format_number(ns.attack_ms, 2) << ",\n";
+    oss << "      \"release_ms\": " << format_number(ns.release_ms, 2) << ",\n";
+    oss << "      \"hangover_ms\": " << format_number(ns.hangover_ms, 2) << ",\n";
+    oss << "      \"band_floor_dbfs\": [";
+    for (uint32_t i = 0; i < kNoiseBandCount; ++i) {
+        oss << format_number(ns.band_floor_dbfs[i], 2) << (i + 1 < kNoiseBandCount ? ", " : "");
+    }
+    oss << "]\n";
     oss << "    },\n";
 
     oss << "    \"eq_bands\": [\n";

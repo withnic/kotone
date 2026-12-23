@@ -9,6 +9,7 @@ namespace kotone {
 
 constexpr uint32_t kMaxChannels = 8;
 constexpr uint32_t kNumEqBands = 8;
+constexpr uint32_t kNoiseBandCount = 4;
 constexpr uint32_t kMinSampleRate = 8000;
 constexpr uint32_t kMaxSampleRate = 192000;
 constexpr uint32_t kDefaultSampleRate = 48000;
@@ -17,7 +18,7 @@ constexpr uint32_t kSnapshotSlotCount = 16;
 constexpr size_t kMaxProfileFileBytes = 1024u * 1024u; // 1 MB
 constexpr size_t kMaxProfileNameChars = 64u;
 constexpr double kPi = 3.14159265358979323846;
-constexpr const char* kSchemaVersion = "1.1.0";
+constexpr const char* kSchemaVersion = "1.2.0";
 
 enum class ErrorCode : uint32_t {
     Ok = 0,
@@ -42,6 +43,20 @@ struct HpfParams {
     bool enabled = true;
     float cutoff_hz = 80.0f;
     int slope_db_per_oct = 24;
+};
+
+// 4-band Linkwitz-Riley (LR4) ambient noise suppressor (AC airflow, PC fan/hum).
+// band_floor_dbfs is expressed at the profiler input (before input_gain_db) so that
+// profiles learned from raw recordings stay aligned inside the real-time chain.
+struct NoiseSuppressorParams {
+    bool enabled = false;
+    bool adaptive = true;
+    float max_reduction_db = 18.0f;
+    float threshold_margin_db = 6.0f;
+    float attack_ms = 60.0f;
+    float release_ms = 8.0f;
+    float hangover_ms = 100.0f;
+    std::array<float, kNoiseBandCount> band_floor_dbfs = {-55.0f, -58.0f, -60.0f, -62.0f};
 };
 
 struct EqBandParams {
@@ -107,6 +122,7 @@ struct DspParams {
     HpfParams hpf{};
     DeclickParams declick{};
     BreathParams breath{};
+    NoiseSuppressorParams noise_suppressor{};
     std::array<EqBandParams, kNumEqBands> eq_bands{};
     DeEsserParams deesser{};
     CompressorParams compressor{};
@@ -117,8 +133,9 @@ struct UiOverrides {
     float mix_percent = 100.0f;
     float output_makeup_trim_db = 0.0f;
     float limiter_ceiling_dbfs = -1.0f;
-    float declick_amount_percent = 100.0f; // scales declick.max_reduction_db
-    float breath_amount_percent = 100.0f;  // scales breath.max_reduction_db
+    float declick_amount_percent = 100.0f;           // scales declick.max_reduction_db
+    float breath_amount_percent = 100.0f;            // scales breath.max_reduction_db
+    float noise_suppression_amount_percent = 100.0f; // scales noise_suppressor.max_reduction_db
 };
 
 struct AnalysisMetrics {
@@ -134,7 +151,7 @@ struct AnalysisMetrics {
 };
 
 struct VoiceProfile {
-    std::string schema_version = "1.1.0";
+    std::string schema_version = "1.2.0";
     std::string profile_name = "Neutral Safe";
     std::string created_at;
     std::string updated_at;

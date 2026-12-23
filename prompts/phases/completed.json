@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "phases": {
+    "01_ambient_noise_suppressor": {
+      "status": "completed",
+      "at": "2026-12-23T10:40:36Z",
+      "source": "manual"
+    }
+  }
+}

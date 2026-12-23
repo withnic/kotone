@@ -3,6 +3,7 @@
 #include "kotone/biquad.hpp"
 #include "kotone/dsp_types.hpp"
 #include "kotone/dynamics.hpp"
+#include "kotone/noise_suppressor.hpp"
 #include "kotone/voice_cleaner.hpp"
 
 #include <array>
@@ -22,6 +23,7 @@ struct DspConfigSnapshot {
     std::array<BiquadCoeffs, kNumEqBands> eq_coeffs{};
     BiquadCoeffs deesser_sc_coeffs{};
     VoiceCleanerConfig cleaner{};
+    NoiseSuppressorConfig noise_suppressor{};
 
     uint32_t sample_rate = kDefaultSampleRate;
     float mix_ratio = 1.0f;
@@ -102,6 +104,7 @@ private:
     std::array<BiquadState, kMaxChannels> hpf_stage2_{};
     std::array<std::array<BiquadState, kNumEqBands>, kMaxChannels> eq_states_{};
     VoiceCleaner cleaner_{};
+    NoiseSuppressor noise_suppressor_{};
     DeEsser deesser_{};
     Compressor compressor_{};
     LookaheadLimiter limiter_{};

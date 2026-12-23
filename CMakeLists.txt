@@ -21,6 +21,7 @@ add_library(kotone_dsp STATIC
     plugin/src/dsp/biquad.cpp
     plugin/src/dsp/dynamics.cpp
     plugin/src/dsp/voice_cleaner.cpp
+    plugin/src/dsp/noise_suppressor.cpp
     plugin/src/dsp/dsp_engine.cpp
     plugin/src/profile/profile_loader.cpp
 )
@@ -51,6 +52,7 @@ if(KOTONE_BUILD_TESTS)
         plugin/tests/test_dsp_eq_comp.cpp
         plugin/tests/test_profile_loader.cpp
         plugin/tests/test_voice_cleaner.cpp
+        plugin/tests/test_noise_suppressor.cpp
     )
 
     target_link_libraries(kotone_tests PRIVATE kotone_dsp Threads::Threads)
@@ -89,6 +91,14 @@ if(KOTONE_BUILD_OBS_PLUGIN)
         target_compile_options(kotone PRIVATE /W4 /utf-8 /permissive-)
     else()
         target_compile_options(kotone PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+
+    if(MINGW)
+        target_link_options(kotone PRIVATE
+            -static-libgcc
+            -static-libstdc++
+            -Wl,-Bstatic -lwinpthread -Wl,-Bdynamic
+        )
     endif()
 
     # Copy locale files alongside build output for local testing

@@ -60,6 +60,46 @@ BiquadCoeffs BiquadCoeffs::highpass(double sample_rate, double cutoff_hz, double
     return normalize_coeffs(b0, b1, b2, a0, a1, a2);
 }
 
+BiquadCoeffs BiquadCoeffs::lowpass(double sample_rate, double cutoff_hz, double q) noexcept {
+    const double fs = sanitize_fs(sample_rate);
+    const double fc = std::clamp(std::isfinite(cutoff_hz) ? cutoff_hz : 1000.0, 20.0, fs * 0.45);
+    const double q_safe = std::clamp(std::isfinite(q) ? q : 0.7071067811865476, 0.1, 18.0);
+
+    const double w0 = 2.0 * kPi * fc / fs;
+    const double cw = std::cos(w0);
+    const double sw = std::sin(w0);
+    const double alpha = sw / (2.0 * q_safe);
+
+    const double b0 = (1.0 - cw) * 0.5;
+    const double b1 = 1.0 - cw;
+    const double b2 = (1.0 - cw) * 0.5;
+    const double a0 = 1.0 + alpha;
+    const double a1 = -2.0 * cw;
+    const double a2 = 1.0 - alpha;
+
+    return normalize_coeffs(b0, b1, b2, a0, a1, a2);
+}
+
+BiquadCoeffs BiquadCoeffs::allpass(double sample_rate, double freq_hz, double q) noexcept {
+    const double fs = sanitize_fs(sample_rate);
+    const double fc = std::clamp(std::isfinite(freq_hz) ? freq_hz : 1000.0, 20.0, fs * 0.45);
+    const double q_safe = std::clamp(std::isfinite(q) ? q : 0.7071067811865476, 0.1, 18.0);
+
+    const double w0 = 2.0 * kPi * fc / fs;
+    const double cw = std::cos(w0);
+    const double sw = std::sin(w0);
+    const double alpha = sw / (2.0 * q_safe);
+
+    const double b0 = 1.0 - alpha;
+    const double b1 = -2.0 * cw;
+    const double b2 = 1.0 + alpha;
+    const double a0 = 1.0 + alpha;
+    const double a1 = -2.0 * cw;
+    const double a2 = 1.0 - alpha;
+
+    return normalize_coeffs(b0, b1, b2, a0, a1, a2);
+}
+
 BiquadCoeffs BiquadCoeffs::bandpass_constant_peak(double sample_rate, double freq_hz,
                                                   double q) noexcept {
     const double fs = sanitize_fs(sample_rate);

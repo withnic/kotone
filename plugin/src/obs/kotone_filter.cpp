@@ -23,6 +23,7 @@ constexpr const char* kPropMakeupTrimDb = "output_makeup_trim_db";
 constexpr const char* kPropLimiterCeiling = "limiter_ceiling_dbfs";
 constexpr const char* kPropDeclickAmount = "declick_amount_percent";
 constexpr const char* kPropBreathAmount = "breath_amount_percent";
+constexpr const char* kPropNoiseSuppressionAmount = "noise_suppression_amount_percent";
 constexpr const char* kPropBypass = "bypass";
 constexpr const char* kPropSaveGroup = "profile_save_group";
 constexpr const char* kPropNewProfileName = "new_profile_name";
@@ -183,6 +184,8 @@ UiOverrides read_overrides_from_settings(obs_data_t* settings) {
     ov.declick_amount_percent =
         static_cast<float>(obs_data_get_double(settings, kPropDeclickAmount));
     ov.breath_amount_percent = static_cast<float>(obs_data_get_double(settings, kPropBreathAmount));
+    ov.noise_suppression_amount_percent =
+        static_cast<float>(obs_data_get_double(settings, kPropNoiseSuppressionAmount));
     clamp_ui_overrides(ov);
     return ov;
 }
@@ -195,6 +198,8 @@ void write_overrides_to_settings(obs_data_t* settings, const UiOverrides& ov) {
     obs_data_set_double(settings, kPropDeclickAmount,
                         static_cast<double>(ov.declick_amount_percent));
     obs_data_set_double(settings, kPropBreathAmount, static_cast<double>(ov.breath_amount_percent));
+    obs_data_set_double(settings, kPropNoiseSuppressionAmount,
+                        static_cast<double>(ov.noise_suppression_amount_percent));
 }
 
 // ============================================================================
@@ -448,6 +453,7 @@ void kotone_get_defaults(obs_data_t* settings) {
     obs_data_set_default_double(settings, kPropMakeupTrimDb, 0.0);
     obs_data_set_default_double(settings, kPropDeclickAmount, 100.0);
     obs_data_set_default_double(settings, kPropBreathAmount, 100.0);
+    obs_data_set_default_double(settings, kPropNoiseSuppressionAmount, 100.0);
     obs_data_set_default_double(settings, kPropLimiterCeiling, -1.0);
     obs_data_set_default_bool(settings, kPropBypass, false);
     obs_data_set_default_string(settings, kPropNewProfileName, "");
@@ -617,6 +623,11 @@ obs_properties_t* kotone_get_properties(void* data) {
     obs_property_t* breath_slider = obs_properties_add_float_slider(
         props, kPropBreathAmount, obs_module_text("Kotone.Prop.BreathAmount"), 0.0, 100.0, 1.0);
     obs_property_float_set_suffix(breath_slider, " %");
+
+    obs_property_t* noise_slider = obs_properties_add_float_slider(
+        props, kPropNoiseSuppressionAmount, obs_module_text("Kotone.Prop.NoiseSuppressionAmount"),
+        0.0, 100.0, 1.0);
+    obs_property_float_set_suffix(noise_slider, " %");
 
     obs_properties_add_bool(props, kPropBypass, obs_module_text("Kotone.Prop.Bypass"));
 

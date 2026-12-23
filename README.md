@@ -6,7 +6,7 @@
 
 OBS Studio 用カスタム音声フィルタプラグインおよび個人声質解析ツール **「琴音（kotone）」**。
 
-事前に録音したドライ音声（WAV）を `kotone-profiler` で声質解析し、配信シーン別（普段トーク / ゲーム配信 / 囁き声配信 など上限なし）のプロファイル JSON を生成。OBS Studio プラグイン本体は純粋 C++17・外部依存ゼロのリアルタイム DSP チェーン（Input Trim → Voice Cleaner（リップノイズ除去・ブレス抑制） → Butterworth HPF → 8-Band PEQ → De-Esser → Stereo-Linked Compressor → Makeup Gain → Lookahead Brickwall Limiter）により、音切れゼロで瞬時にプロファイルを切り替え、声割れ（クリッピング）を確実に防止します。
+事前に録音したドライ音声（WAV）を `kotone-profiler` で声質解析し、配信シーン別（普段トーク / ゲーム配信 / 囁き声配信 など上限なし）のプロファイル JSON を生成。OBS Studio プラグイン本体は純粋 C++17・外部依存ゼロのリアルタイム DSP チェーン（Input Trim → Voice Cleaner（リップノイズ除去・ブレス抑制） → Butterworth HPF → Ambient Noise Suppressor（4バンド環境ノイズ抑制） → 8-Band PEQ → De-Esser → Stereo-Linked Compressor → Makeup Gain → Lookahead Brickwall Limiter）により、音切れゼロで瞬時にプロファイルを切り替え、声割れ（クリッピング）を確実に防止します。
 
 ---
 
@@ -26,8 +26,10 @@ OBS Studio 用カスタム音声フィルタプラグインおよび個人声質
 kotone/
 ├── CMakeLists.txt                  # C++ DSPコア・単体テスト・OBSプラグイン統合ビルド
 ├── CMakePresets.json               # Windows / Linux ビルドプリセット
+├── build_plugin.bat                # Windows ダブルクリック用 OBS プラグインビルドランチャー
 ├── AGENTS.md                       # エージェント共通規約マスター（CLAUDE.md / GEMINI.md はハードリンク）
-├── docs/                           # プロジェクト設計書（01〜03）
+├── docs/                           # プロジェクト設計書（01〜03）、機能仕様書（specs/）、設計判断（adr/）
+├── scripts/                        # 品質チェック（check.py）・ローカルプラグインビルド（build_obs_plugin.ps1）
 ├── plugin/
 │   ├── include/kotone/             # C++17 DSPコア & マルチプロファイル管理ヘッダ
 │   ├── src/dsp/                    # リアルタイム安全（ゼロアロケーション・ロックフリー）DSPエンジン
@@ -93,7 +95,15 @@ pytest profiler/tests
 
 OBS Studio 30.x / 31.x の開発パッケージ（`libobs` CMake パッケージ）が導入された環境で `-DKOTONE_BUILD_OBS_PLUGIN=ON` を指定してビルドします。
 
-### Windows 11（Visual Studio 2022 + OBS Studio SDK）
+### Windows 11（Visual Studio 2022 または MinGW-w64）
+
+かんたんにローカルビルドしたい場合は、リポジトリ直下の [build_plugin.bat](build_plugin.bat) をダブルクリックするだけで、`obs.dll` から `libobs` SDK を自動準備して `kotone.dll` をビルドし、必要に応じて `%ProgramData%\obs-studio\plugins\kotone\` へインストールできます（MSVC / MinGW-w64 を自動判別）。
+
+> **注意（旧版が残っている場合）**: 以前に `C:\Program Files\obs-studio\` 側へ導入した古い `kotone.dll` が残っていると、OBS は `%ProgramData%\obs-studio\plugins\kotone\` よりそちらを優先して読み込みます。新しいスライダーや機能が表示されない場合は、OBS を終了してから以下の旧版を削除して再起動してください。
+> - `C:\Program Files\obs-studio\obs-plugins\64bit\kotone.dll`
+> - `C:\Program Files\obs-studio\data\obs-plugins\kotone`（フォルダごと）
+
+手動で OBS Studio SDK を指定してビルドする場合：
 
 ```powershell
 cmake -B build-obs -G "Visual Studio 17 2022" -A x64 `
@@ -172,17 +182,16 @@ python -m kotone_profiler analyze \
 1. OBS Studio の **「設定」→「ホットキー」** を開き、マイクソース配下の **「琴音: ユーザープロファイル 1 へ切替」〜「ユーザープロファイル 10 へ切替」** にショートカットキーを割り当てます。
 2. 配信中にキーを押すだけで、ロックフリースロット切替と 10ms ゲインスムージングにより音切れ・クリックノイズなしで即座に声質プロファイルが切り替わります。
 
-### Step 4: リップノイズ・ブレスは琴音の中で処理されます
+### Step 4: リップノイズ・ブレス・環境ノイズは琴音の中で処理されます
 
-コンプレッサーで音圧を持ち上げると、息継ぎ（ブレス）や口元の「プチッ」というリップノイズも目立ちやすくなります。琴音はこれらを **EQ・コンプより前段（Voice Cleaner）で自動処理** するため、別のノイズ抑制プラグインを前に挟む必要はありません。
+コンプレッサーで音圧を持ち上げると、息継ぎ（ブレス）・口元の「プチッ」というリップノイズ、およびエアコン音・PC ファンや電源の「ブーン」という音も目立ちやすくなります。琴音はこれらを **EQ・コンプより前段で自動処理** するため、別のノイズ抑制プラグインを前に挟む必要はありません。
 
-- **リップノイズ除去**: 一瞬だけ鋭く立ち上がるクリック音を検出し、その数 ms だけ高域（約 2.5kHz 以上）を下げます。声の本体には触れません。
-- **ブレス抑制**: 息を吸う音（高域寄り・小音量）を検出して、`clear_broadcast` で最大 9dB、`warm_podcast`（囁き声・ASMR）で最大 4dB だけ下げます。完全には消さず、語尾の子音も守ります。
-- **あなたの声で学習**: `kotone-profiler` が録音からブレスの大きさ・音色と語尾の長さを学習し、判定しきい値をプロファイルに保存します。解析時にもリップノイズとブレスを除外してから声の特性を測るので、EQ・コンプの設定がノイズに引っ張られません。
-- **OBS での調整**: **「リップノイズ除去量」**・**「ブレス抑制量」** スライダー（0〜100%）で効き具合を変えられます（0% で無効）。追加遅延は合計 4ms（Voice Cleaner 2ms + リミッター 2ms）で一定です。
-- 古い（schema 1.0.0 の）プロファイルではこの機能は無効のままです。録音から作り直すと有効になります。
-
-エアコン・PC ファンのような **定常的な部屋の環境音** が大きい場合のみ、OBS 標準の「ノイズ抑制」を琴音より上（前段）に弱めに入れてください（囁き声 / ASMR 配信時は声まで消えやすいため OFF 推奨）。
+- **リップノイズ除去（Voice Cleaner）**: 一瞬だけ鋭く立ち上がるクリック音を検出し、その数 ms だけ高域（約 2.5kHz 以上）を下げます。声の本体には触れません。
+- **ブレス抑制（Voice Cleaner）**: 息を吸う音（高域寄り・小音量）を検出して、`clear_broadcast` で最大 9dB、`warm_podcast`（囁き声・ASMR）で最大 4dB だけ下げます。完全には消さず、語尾の子音も守ります。
+- **環境ノイズ抑制（Ambient Noise Suppressor・追加遅延 0ms）**: HPF 直後に 4 バンド位相整合 Linkwitz-Riley (LR4) の適応型ノイズ抑制（`250 / 1000 / 3500 Hz`）を配置し、エアコンの空調音や PC ファン・低域ハム音をブースト前に抑えます。発話中は減衰上限を抑えて声の倍音を守ります。
+- **あなたの声と部屋で学習**: `kotone-profiler` が録音からブレスの大きさ・音色・語尾の長さに加え、無音区間の 4 バンド別ノイズフロアを学習し、プロファイル（schema `1.2.0`）に保存します。
+- **OBS での調整**: **「リップノイズ除去量」**・**「ブレス抑制量」**・**「環境ノイズ抑制量 (エアコン・PC音等)」** スライダー（0〜100%）で効き具合を変えられます（0% で無効）。追加遅延は合計 4ms（Voice Cleaner 2ms + リミッター 2ms）で一定です。
+- 古いプロファイルでは欠落した機能が無効のまま互換動作します（schema `1.0.0` は Voice Cleaner と環境ノイズ抑制が無効、`1.1.0` は環境ノイズ抑制が無効）。録音から作り直すと全機能が有効になります。
 
 ---
 

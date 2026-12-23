@@ -38,11 +38,12 @@
     1. Input Trim（入力ゲイン調整）  
     2. Voice Cleaner（リップノイズ除去 ＋ ブレス抑制、固定 `2.0ms` 先読み、プロファイル学習しきい値）  
     3. High-Pass Filter（2次/4次 Butterworth HPF）  
-    4. 8-Band Parametric EQ（BiquadフィルタによるPeaking / Low-Shelf / High-Shelf）  
-    5. De-Esser（歯擦音帯域 4kHz〜10kHz のダイナミック減衰）  
-    6. Stereo-Linked RMS/Peak ハイブリッド・コンプレッサー（Soft-knee）  
-    7. Auto/Manual Makeup Gain（音圧持ち上げ）  
-    8. Lookahead Brickwall Limiter（先読みルックアヘッドバッファ付き、天井値保証＆NaNガード）  
+    4. Ambient Noise Suppressor（4バンド Linkwitz-Riley LR4 環境ノイズ抑制、追加遅延ゼロ、適応型ノイズフロア追従でエアコン・PCファン・ハム音を抑制）  
+    5. 8-Band Parametric EQ（BiquadフィルタによるPeaking / Low-Shelf / High-Shelf）  
+    6. De-Esser（歯擦音帯域 4kHz〜10kHz のダイナミック減衰）  
+    7. Stereo-Linked RMS/Peak ハイブリッド・コンプレッサー（Soft-knee）  
+    8. Auto/Manual Makeup Gain（音圧持ち上げ）  
+    9. Lookahead Brickwall Limiter（先読みルックアヘッドバッファ付き、天井値保証＆NaNガード）  
   - **名前付きマルチプロファイル管理機能（上限なし）**:  
     - プロファイル格納フォルダ（デフォルト: OBSプラグイン設定ディレクトリ配下の `profiles/`、UIから任意フォルダへ変更可）内の `*.json` を自動スキャン・ソートしてドロップダウンリストへ動的反映（登録数上限なし）。  
     - ドロップダウン選択による即時切替、一覧再スキャン（Refresh List）、現在設定の上書き保存（Save）、および任意の名前を付けて新規追加保存（Save As New Profile）。  

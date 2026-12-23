@@ -127,6 +127,21 @@ void clamp_dsp_params(DspParams& params, uint32_t sample_rate) noexcept {
     params.breath.attack_ms = clamp_float(params.breath.attack_ms, 1.0f, 200.0f, 25.0f);
     params.breath.release_ms = clamp_float(params.breath.release_ms, 0.5f, 100.0f, 4.0f);
 
+    params.noise_suppressor.max_reduction_db =
+        clamp_float(params.noise_suppressor.max_reduction_db, 0.0f, 36.0f, 18.0f);
+    params.noise_suppressor.threshold_margin_db =
+        clamp_float(params.noise_suppressor.threshold_margin_db, 0.0f, 24.0f, 6.0f);
+    params.noise_suppressor.attack_ms =
+        clamp_float(params.noise_suppressor.attack_ms, 5.0f, 500.0f, 60.0f);
+    params.noise_suppressor.release_ms =
+        clamp_float(params.noise_suppressor.release_ms, 1.0f, 100.0f, 8.0f);
+    params.noise_suppressor.hangover_ms =
+        clamp_float(params.noise_suppressor.hangover_ms, 0.0f, 500.0f, 100.0f);
+    for (uint32_t i = 0; i < kNoiseBandCount; ++i) {
+        params.noise_suppressor.band_floor_dbfs[i] =
+            clamp_float(params.noise_suppressor.band_floor_dbfs[i], -90.0f, -20.0f, -58.0f);
+    }
+
     for (uint32_t i = 0; i < kNumEqBands; ++i) {
         EqBandParams& band = params.eq_bands[i];
         band.index = static_cast<int>(i);
@@ -171,6 +186,8 @@ void clamp_ui_overrides(UiOverrides& overrides) noexcept {
         clamp_float(overrides.declick_amount_percent, 0.0f, 100.0f, 100.0f);
     overrides.breath_amount_percent =
         clamp_float(overrides.breath_amount_percent, 0.0f, 100.0f, 100.0f);
+    overrides.noise_suppression_amount_percent =
+        clamp_float(overrides.noise_suppression_amount_percent, 0.0f, 100.0f, 100.0f);
 }
 
 std::string truncate_utf8(const std::string& input, size_t max_codepoints) {
@@ -258,10 +275,12 @@ VoiceProfile make_default_neutral_profile() {
     p.ui_overrides.mix_percent = 100.0f;
     p.ui_overrides.output_makeup_trim_db = 0.0f;
     p.ui_overrides.limiter_ceiling_dbfs = -1.0f;
+    p.ui_overrides.noise_suppression_amount_percent = 100.0f;
 
-    // Voice Cleaner stays off in the neutral profile (no learned thresholds available).
+    // Voice Cleaner and Noise Suppressor stay off in the neutral profile.
     p.dsp_params.declick = DeclickParams{};
     p.dsp_params.breath = BreathParams{};
+    p.dsp_params.noise_suppressor = NoiseSuppressorParams{};
 
     clamp_voice_profile(p, kDefaultSampleRate);
     return p;

@@ -107,7 +107,7 @@ def test_clicks_and_breaths_excluded_from_voice_metrics(tmp_path: Path) -> None:
     assert breath["level_ceiling_dbfs"] == pytest.approx(cl.learned_level_ceiling_dbfs, abs=0.01)
     assert breath["tilt_threshold_db"] == pytest.approx(cl.learned_tilt_threshold_db, abs=0.01)
     assert profile["dsp_params"]["declick"]["enabled"] is True
-    assert profile["schema_version"] == "1.1.0"
+    assert profile["schema_version"] == "1.2.0"
 
 
 def test_cleaner_stdlib_fallback_matches_numpy(tmp_path: Path) -> None:

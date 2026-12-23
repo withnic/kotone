@@ -16,6 +16,8 @@ struct BiquadCoeffs {
 
     static BiquadCoeffs identity() noexcept;
     static BiquadCoeffs highpass(double sample_rate, double cutoff_hz, double q) noexcept;
+    static BiquadCoeffs lowpass(double sample_rate, double cutoff_hz, double q) noexcept;
+    static BiquadCoeffs allpass(double sample_rate, double freq_hz, double q) noexcept;
     static BiquadCoeffs bandpass_constant_peak(double sample_rate, double freq_hz,
                                                double q) noexcept;
     static BiquadCoeffs peaking(double sample_rate, double freq_hz, double gain_db,

@@ -12,7 +12,7 @@ from typing import Any
 from .analyzer import EQ_CENTER_FREQS_HZ, AnalysisResult
 
 VALID_PRESETS = ("clear_broadcast", "warm_podcast", "natural_flat")
-SCHEMA_VERSION = "1.1.0"
+SCHEMA_VERSION = "1.2.0"
 
 # Voice Cleaner depth per preset (dB). Whisper / ASMR (warm_podcast) stays gentle so that quiet
 # unvoiced speech is never pushed down hard, and intentional mouth sounds survive.
@@ -21,6 +21,13 @@ _CLEANER_DEPTH_DB: dict[str, tuple[float, float]] = {
     "clear_broadcast": (12.0, 9.0),
     "natural_flat": (9.0, 6.0),
     "warm_podcast": (6.0, 4.0),
+}
+
+# Ambient noise suppression depth per preset (dB).
+_NOISE_SUPPRESSION_DB: dict[str, float] = {
+    "clear_broadcast": 18.0,
+    "natural_flat": 15.0,
+    "warm_podcast": 12.0,
 }
 
 # Target 1/3-octave relative speech curves (dB relative to 500/1500 Hz mid anchor)
@@ -96,7 +103,7 @@ def optimize_profile(
     preset: str = "clear_broadcast",
     target_lufs: float = -16.0,
 ) -> dict[str, Any]:
-    """Generate a validated, schema-1.1.0 VoiceProfile dictionary from AnalysisResult."""
+    """Generate a validated, schema-1.2.0 VoiceProfile dictionary from AnalysisResult."""
     if preset not in VALID_PRESETS:
         raise ValueError(f"Unsupported preset '{preset}'. Choose from: {', '.join(VALID_PRESETS)}")
 
@@ -212,6 +219,20 @@ def optimize_profile(
         breath_tilt = 0.0
         breath_hangover = 80.0
 
+    # 5.5. 4-band LR4 ambient noise suppressor from learned per-band noise floors.
+    ns_max_red = _NOISE_SUPPRESSION_DB[preset]
+    if noise_floor > -50.0:
+        if preset == "clear_broadcast":
+            ns_max_red = 22.0
+        elif preset == "natural_flat":
+            ns_max_red = 18.0
+    ns_margin_db = 5.0 if preset == "warm_podcast" else 6.0
+    if analysis.noise_band_floors_dbfs is not None:
+        raw_floors = analysis.noise_band_floors_dbfs
+    else:
+        raw_floors = (noise_floor, noise_floor, noise_floor, noise_floor)
+    band_floors = [_round_num(_clamp(f, -90.0, -20.0, -58.0), 2) for f in raw_floors]
+
     # 6. Brickwall safety limiter (always active at -1.0 dBFS ceiling)
     ceiling_dbfs = -1.0
 
@@ -227,6 +248,7 @@ def optimize_profile(
             "limiter_ceiling_dbfs": ceiling_dbfs,
             "declick_amount_percent": 100.0,
             "breath_amount_percent": 100.0,
+            "noise_suppression_amount_percent": 100.0,
         },
         "analysis_metrics": {
             "sample_rate_hz": sr,
@@ -260,6 +282,16 @@ def optimize_profile(
                 "hangover_ms": _round_num(breath_hangover, 1),
                 "attack_ms": 25.0,
                 "release_ms": 4.0,
+            },
+            "noise_suppressor": {
+                "enabled": True,
+                "adaptive": True,
+                "max_reduction_db": _round_num(ns_max_red, 2),
+                "threshold_margin_db": _round_num(ns_margin_db, 2),
+                "attack_ms": 60.0,
+                "release_ms": 8.0,
+                "hangover_ms": 100.0,
+                "band_floor_dbfs": band_floors,
             },
             "eq_bands": eq_bands,
             "deesser": {

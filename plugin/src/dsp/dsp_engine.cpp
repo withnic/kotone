@@ -60,6 +60,9 @@ DspConfigSnapshot build_dsp_snapshot_from_params(const DspParams& base_params,
     snap.effective_params.breath.max_reduction_db =
         snap.base_params.breath.max_reduction_db * mix *
         (snap.ui_overrides.breath_amount_percent / 100.0f);
+    snap.effective_params.noise_suppressor.max_reduction_db =
+        snap.base_params.noise_suppressor.max_reduction_db * mix *
+        (snap.ui_overrides.noise_suppression_amount_percent / 100.0f);
 
     snap.effective_params.compressor.ratio =
         1.0f + (snap.base_params.compressor.ratio - 1.0f) * mix;
@@ -82,6 +85,9 @@ DspConfigSnapshot build_dsp_snapshot_from_params(const DspParams& base_params,
     snap.cleaner = make_voice_cleaner_config(
         snap.effective_params.declick, snap.effective_params.breath,
         static_cast<double>(snap.effective_params.input_gain_db), 1.0, 1.0, fs);
+    snap.noise_suppressor = make_noise_suppressor_config(
+        snap.effective_params.noise_suppressor,
+        static_cast<double>(snap.effective_params.input_gain_db), 1.0, fs);
 
     return snap;
 }
@@ -119,6 +125,7 @@ void DspEngine::reset_audio_states() noexcept {
         }
     }
     cleaner_.reset();
+    noise_suppressor_.reset();
     deesser_.reset();
     compressor_.reset();
     limiter_.reset();
@@ -319,6 +326,9 @@ void DspEngine::process(float* const* channels, uint32_t num_channels,
                 frame[ch] = s;
             }
         }
+
+        // 3.5. 4-Band LR4 Ambient Noise Suppressor (zero added latency)
+        noise_suppressor_.process_frame(frame, ch_count, cfg.noise_suppressor);
 
         // 4. 8-Band Parametric EQ
         for (uint32_t b = 0; b < kNumEqBands; ++b) {

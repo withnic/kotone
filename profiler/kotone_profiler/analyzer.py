@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 
 from . import KotoneProfilerError
 from .cleaner import CleanerAnalysis, analyze_cleaner
+from .noise import analyze_noise_bands
 from .wav_io import HAS_NUMPY, WavAudio
 
 if HAS_NUMPY:
@@ -49,6 +50,7 @@ class AnalysisResult:
     sibilance_peak_dbfs: float
     band_rel_db: dict[float, float] = field(default_factory=dict)
     cleaner: CleanerAnalysis | None = None
+    noise_band_floors_dbfs: tuple[float, float, float, float] | None = None
 
 
 def _linear_to_db(val: float, floor_db: float = -120.0) -> float:
@@ -241,6 +243,15 @@ def analyze_audio(audio: WavAudio, *, use_numpy: bool = True) -> AnalysisResult:
         noise_floor_dbfs = max(-120.0, min(0.0, noise_floor_dbfs))
         vad_thresh_db = max(noise_floor_dbfs + 10.0, -50.0)
         active_mask = frame_rms_db >= vad_thresh_db
+        noise_band_floors_dbfs = analyze_noise_bands(
+            sig,
+            sr,
+            hop_len=hop_len,
+            frame_len=frame_len,
+            num_frames=num_frames,
+            active_mask=active_mask.tolist(),
+            use_numpy=True,
+        )
         cleaner = analyze_cleaner(
             sig,
             sr,
@@ -368,6 +379,15 @@ def analyze_audio(audio: WavAudio, *, use_numpy: bool = True) -> AnalysisResult:
         noise_floor_dbfs = max(-120.0, min(0.0, _percentile(sorted_rms_db, 0.10)))
         vad_thresh_db = max(noise_floor_dbfs + 10.0, -50.0)
         active_list = [db >= vad_thresh_db for db in frame_rms_db_list]
+        noise_band_floors_dbfs = analyze_noise_bands(
+            sig_list,
+            sr,
+            hop_len=hop_len,
+            frame_len=frame_len,
+            num_frames=num_frames,
+            active_mask=active_list,
+            use_numpy=False,
+        )
         cleaner = analyze_cleaner(
             sig_list,
             sr,
@@ -528,4 +548,5 @@ def analyze_audio(audio: WavAudio, *, use_numpy: bool = True) -> AnalysisResult:
         sibilance_peak_dbfs=sibilance_peak_dbfs,
         band_rel_db=band_rel_db,
         cleaner=cleaner,
+        noise_band_floors_dbfs=noise_band_floors_dbfs,
     )

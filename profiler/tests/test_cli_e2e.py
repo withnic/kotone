@@ -116,7 +116,7 @@ def test_cli_japanese_profile_cpp_e2e(
     assert b"\r" not in raw_bytes
 
     data = json.loads(raw_bytes.decode("utf-8"))
-    assert data["schema_version"] == "1.1.0"
+    assert data["schema_version"] == "1.2.0"
     assert data["profile_name"] == profile_name
     assert data["target_preset"] == preset
     assert len(data["dsp_params"]["eq_bands"]) == 8

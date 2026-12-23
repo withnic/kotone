@@ -79,14 +79,21 @@ def _default_obs_profiles_dir() -> Path:
 
 
 def _cleaner_summary(analysis: AnalysisResult) -> str:
+    lines: list[str] = []
     cl = analysis.cleaner
-    if cl is None:
-        return ""
-    return (
-        f"リップノイズ {cl.click_count} 回 ({cl.click_rate_per_min:.0f} 回/分) / "
-        f"ブレス {cl.breath_count} 回 ({cl.breath_duration_sec:.1f}s) を検出\n"
-        "  (声の解析からは除外し、配信中はプラグインが自動で抑えます)"
-    )
+    if cl is not None:
+        lines.append(
+            f"リップノイズ {cl.click_count} 回 ({cl.click_rate_per_min:.0f} 回/分) / "
+            f"ブレス {cl.breath_count} 回 ({cl.breath_duration_sec:.1f}s) を検出\n"
+            "  (声の解析からは除外し、配信中はプラグインが自動で抑えます)"
+        )
+    if analysis.noise_band_floors_dbfs is not None:
+        b = analysis.noise_band_floors_dbfs
+        lines.append(
+            f"環境ノイズ帯域フロア: 低域={b[0]:.1f} / 中低域={b[1]:.1f} / "
+            f"中高域={b[2]:.1f} / 高域={b[3]:.1f} dBFS (エアコン・PC音抑制を自動設定)"
+        )
+    return "\n  ".join(lines)
 
 
 def _run_wizard(wav_input: str, output_dir_override: str | None = None) -> int:
@@ -260,6 +267,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             + (
                 f", clicks={analysis.cleaner.click_count}, breaths={analysis.cleaner.breath_count}"
                 if analysis.cleaner is not None
+                else ""
+            )
+            + (
+                f", ns_low={analysis.noise_band_floors_dbfs[0]:.1f}dBFS"
+                if analysis.noise_band_floors_dbfs is not None
                 else ""
             )
             + ")"

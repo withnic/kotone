@@ -34,9 +34,10 @@
 |                                  v                                    |
 |  +-----------------------------------------------------------------+  |
 |  | Core DSP Engine (plugin/src/dsp/)  [Pure C++17 / Zero-Alloc]    |  |
-|  |  InputGain -> VoiceCleaner (Declick + Breath) -> HPF -> 8-Band   |  |
-|  |  PEQ -> DeEsser -> Comp -> Makeup                                |  |
-|  |  -> Lookahead Brickwall Limiter -> Hard Clamp & NaN Guard        |  |
+|  |  InputGain -> VoiceCleaner (Declick + Breath) -> HPF ->            |  |
+|  |  NoiseSuppressor (4-Band LR4, 0-latency) -> 8-Band PEQ ->          |  |
+|  |  DeEsser -> Comp -> Makeup -> Lookahead Brickwall Limiter          |  |
+|  |  -> Hard Clamp & NaN Guard                                         |  |
 |  +-----------------------------------------------------------------+  |
 +-----------------------------------------------------------------------+
 ```
@@ -56,7 +57,7 @@
    - **OBSプロパティUI設計**:  
      - `profile_select`（`OBS_COMBO_TYPE_LIST`）: 内蔵プリセット3種 ＋ `profiles/` 内の全ユーザープロファイル（上限なし、5パターンでも20パターンでも自動追加）を列挙。変更コールバック（`obs_property_set_modified_callback`）により選択瞬間にロックフリーでDSPへ反映。  
      - `refresh_profiles_btn`（`OBS_PROPERTY_BUTTON`）: フォルダ内のプロファイル一覧を再スキャンしドロップダウンを更新。  
-     - `mix_percent`（スライダー `0.0〜100.0%`）、`output_makeup_trim_db`（スライダー `-12.0〜+12.0 dB`）、`limiter_ceiling_dbfs`（スライダー `-12.0〜-0.1 dBFS`）、`declick_amount_percent`（リップノイズ除去量 `0〜100%`）、`breath_amount_percent`（ブレス抑制量 `0〜100%`）、`bypass`（チェックボックス）。  
+     - `mix_percent`（スライダー `0.0〜100.0%`）、`output_makeup_trim_db`（スライダー `-12.0〜+12.0 dB`）、`limiter_ceiling_dbfs`（スライダー `-12.0〜-0.1 dBFS`）、`declick_amount_percent`（リップノイズ除去量 `0〜100%`）、`breath_amount_percent`（ブレス抑制量 `0〜100%`）、`noise_suppression_amount_percent`（環境ノイズ抑制量 `0〜100%`）、`bypass`（チェックボックス）。  
      - **プロファイル保存グループ（`OBS_GROUP_NORMAL`）**:  
        - `new_profile_name`（`OBS_TEXT_DEFAULT`）: 新規保存用の名前入力欄（例: `普段トーク`, `ゲーム配信`, `囁き声配信`）。  
        - `save_new_profile_btn`（`OBS_PROPERTY_BUTTON`）: 現在の設定＋スライダー調整値を `new_profile_name` の名前で新規JSON保存し、一覧へ追加・選択切替する。  
@@ -89,6 +90,7 @@ kotone/
 │   │       ├── biquad.hpp             # Biquadフィルタ（HPF / PEQ、double内部精度）
 │   │       ├── dynamics.hpp           # De-Esser / Stereo-Linked Comp / Lookahead Limiter
 │   │       ├── voice_cleaner.hpp      # リップノイズ除去 + ブレス抑制（固定2ms先読み・検出定数）
+│   │       ├── noise_suppressor.hpp   # 4バンド LR4 環境ノイズ抑制（追加遅延ゼロ・適応フロア）
 │   │       ├── dsp_engine.hpp         # マルチチャンネル統合DSPパイプライン & スロット管理
 │   │       └── profile_loader.hpp     # 純粋C++17 JSONパーサ・シリアライザ・マルチプロファイル管理
 │   ├── src/
@@ -97,6 +99,7 @@ kotone/
 │   │   │   ├── biquad.cpp
 │   │   │   ├── dynamics.cpp
 │   │   │   ├── voice_cleaner.cpp
+│   │   │   ├── noise_suppressor.cpp
 │   │   │   └── dsp_engine.cpp
 │   │   ├── profile/
 │   │   │   └── profile_loader.cpp
@@ -113,6 +116,7 @@ kotone/
 │       ├── test_dsp_eq_comp.cpp       # HPF/PEQ周波数応答・ステレオリンクコンプ圧縮特性検証
 │       ├── test_profile_loader.cpp    # JSONパース・名前付き保存/上書き・一覧スキャン・日本語パス検証
 │       └── test_voice_cleaner.cpp     # リップノイズ除去・ブレス抑制・透過性・JSON互換検証
+│       └── test_noise_suppressor.cpp  # 4バンド LR4 合算・エアコン/PC音抑制・適応フロア・JSON互換検証
 └── profiler/
     ├── pyproject.toml                 # Pythonプロジェクト定義（pytest設定含む）
     ├── README.md                      # 配布 ZIP 同梱の利用者向け手順
@@ -123,10 +127,12 @@ kotone/
     │   ├── wav_io.py                  # WAV読込（16/24/32bit PCM & Float対応）
     │   ├── analyzer.py                # VAD・F0推定・LTAS・ダイナミクス・歯擦音解析
 │   ├── cleaner.py                 # リップノイズ・ブレス検出（C++と同一）・除外・しきい値学習
+    │   ├── noise.py                   # 4バンド LR4 環境ノイズフロア推定（C++と同一）
     │   └── optimizer.py               # DSPパラメーター最適化＆JSONスキーマ出力
     └── tests/
         ├── test_analyzer.py           # 合成音声によるVAD・F0・スペクトル解析テスト
         ├── test_cleaner.py            # リップノイズ・ブレス検出・解析除外・学習しきい値テスト
+        ├── test_noise.py              # 4バンド LR4 環境ノイズフロア推定・プロファイル検証テスト
         └── test_cli_e2e.py            # WAV入力 -> JSON生成 -> C++バイナリ検証E2Eテスト
 ```
 
