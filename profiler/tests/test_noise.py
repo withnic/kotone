@@ -67,7 +67,9 @@ def test_noise_bands_stdlib_fallback_matches_numpy(tmp_path: Path) -> None:
     res_py = analyze_audio(load_wav_mono(wav, use_numpy=False), use_numpy=False)
     assert res_np.noise_band_floors_dbfs is not None
     assert res_py.noise_band_floors_dbfs is not None
-    for f_np, f_py in zip(res_np.noise_band_floors_dbfs, res_py.noise_band_floors_dbfs, strict=True):
+    for f_np, f_py in zip(
+        res_np.noise_band_floors_dbfs, res_py.noise_band_floors_dbfs, strict=True
+    ):
         assert f_np == pytest.approx(f_py, abs=0.5)
 
 
