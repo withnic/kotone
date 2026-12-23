@@ -1,6 +1,6 @@
 """Kotone (琴音) offline voice profiler package."""
 
-__version__ = "1.2.0"
+__version__ = "1.2.1"
 
 
 class KotoneProfilerError(Exception):
