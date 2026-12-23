@@ -27,6 +27,7 @@ kotone/
 ├── CMakeLists.txt                  # C++ DSPコア・単体テスト・OBSプラグイン統合ビルド
 ├── CMakePresets.json               # Windows / Linux ビルドプリセット
 ├── build_plugin.bat                # Windows ダブルクリック用 OBS プラグインビルドランチャー
+├── release.ps1                     # バージョン更新・タグ作成・push 一括リリーススクリプト
 ├── AGENTS.md                       # エージェント共通規約マスター（CLAUDE.md / GEMINI.md はハードリンク）
 ├── docs/                           # プロジェクト設計書（01〜03）、機能仕様書（specs/）、設計判断（adr/）
 ├── scripts/                        # 品質チェック（check.py）・ローカルプラグインビルド（build_obs_plugin.ps1）

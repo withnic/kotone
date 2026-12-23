@@ -117,7 +117,7 @@ Python CLI（`kotone-profiler`）が出力し、C++ OBSプラグインが読み�
 
 | フィールド | 型 | 最小値 | 最大値 | デフォルト値 | 異常時挙動 |
 | :---- | :---- | :---- | :---- | :---- | :---- |
-| `schema_version` | string | `"1.0.0"` | `"1.x.x"` | `"1.1.0"` | メジャーバージョン不一致（`2.0.0`等）は読込拒否（`ERR_SCHEMA_UNSUPPORTED`） |
+| `schema_version` | string | `"1.0.0"` | `"1.x.x"` | `"1.2.0"` | メジャーバージョン不一致（`2.0.0`等）は読込拒否（`ERR_SCHEMA_UNSUPPORTED`） |
 | `profile_name` | string | 1文字 | 64文字 | ファイル名（拡張子除） | 空文字・欠落時はファイル名を使用、64文字超過時はUTF-8文字境界で切り詰め |
 | `ui_overrides.mix_percent` | float | `0.0` | `100.0` | `100.0` | クランプ |
 | `ui_overrides.output_makeup_trim_db` | float | `-12.0` | `+12.0` | `0.0` | クランプ |
